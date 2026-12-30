@@ -1,34 +1,294 @@
 <!DOCTYPE html>
-<html lang="ar">
+<html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <title>تشغيل فيديو تلقائي</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BMO Voice AI - For Sis</title>
   <style>
-    .video-wrapper {
-      position: relative;
-      padding-top: 56.25%; /* نسبة 16:9 */
-      height: 0;
-      overflow: hidden;
-      border-radius: 12px;
+    :root {
+      --bg: #05070a;
+      --face: #0b1622;
+      --blue: #38bdf8;
+      --blue-glow: rgba(56, 189, 248, 0.35);
+      --blush: #60a5fa;
     }
-    .video-wrapper iframe {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      border: 0;
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{
+      background:var(--bg);
+      min-height:100vh;width:100vw;overflow:hidden;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:12px;padding:14px;
+      font-family:system-ui,sans-serif;user-select:none;
+    }
+    .screen{
+      width:min(94vw,1100px);height:min(58vh,600px);
+      background:var(--face);border-radius:38px;
+      border:6px solid var(--blue);
+      box-shadow:0 0 40px var(--blue-glow), inset 0 0 30px rgba(56,189,248,0.12);
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      position:relative;
+    }
+    .eyes{display:flex;gap:min(18vw,220px);margin-bottom:min(5vh,42px)}
+    .eye{
+      width:min(6vw,58px);height:min(6vw,58px);
+      background:var(--blue);border-radius:50%;
+      box-shadow:0 0 18px var(--blue);
+      transition:transform .12s ease;
+    }
+    .eye.blink{transform:scaleY(.12)}
+    .blush{
+      position:absolute;top:52%;
+      width:min(8vw,74px);height:min(3.5vw,34px);
+      background:var(--blush);border-radius:50%;
+      opacity:0;transition:opacity .2s;
+    }
+    .blush.left{left:15%}.blush.right{right:15%}
+    .mouth{
+      width:min(16vw,145px);height:min(5.5vw,54px);
+      border-bottom:10px solid var(--blue);border-radius:0 0 80px 80px;
+      transition:all .2s;
+    }
+    .listening{border-color:#7dd3fc;box-shadow:0 0 55px rgba(125,211,252,0.45)}
+    .happy .blush{opacity:.65}
+    .happy .mouth{
+      width:min(20vw,185px);height:min(8.5vw,78px);
+      border:10px solid var(--blue);background:rgba(56,189,248,0.22);
+      border-radius:12px 12px 90px 90px;
+    }
+    .thinking .eye{transform:translate(10px,-12px)}
+    .thinking .mouth{width:min(12vw,95px);height:10px;border:none;background:var(--blue);border-radius:10px}
+    .talking .mouth{
+      border:10px solid var(--blue);background:rgba(56,189,248,0.32);
+      border-radius:50%;animation:talk .28s infinite alternate ease-in-out;
+    }
+    @keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1.1)}}
+
+    .captions{
+      width:min(94vw,1100px);
+      background:#09111a;
+      border:1px solid rgba(56,189,248,0.35);
+      border-radius:16px;
+      padding:10px 16px;
+      display:flex;flex-direction:column;gap:5px;
+    }
+    .cap-line{font-size:clamp(14px,2vw,21px);line-height:1.4;word-break:break-word}
+    .cap-user{color:#94a3b8}.cap-user span{color:#e0f2fe;font-weight:700}
+    .cap-bot{color:#38bdf8}.cap-bot span{color:#bae6fd;font-weight:700}
+
+    .chat-row{
+      width:min(94vw,1100px);
+      display:flex;gap:8px;
+    }
+    .chat-row input{
+      flex:1;background:#0d1824;color:#e0f2fe;
+      border:1px solid rgba(56,189,248,0.35);
+      border-radius:10px;padding:10px 12px;font-size:15px;
+    }
+
+    .hud{
+      width:min(94vw,1100px);
+      display:flex;gap:8px;flex-wrap:wrap;justify-content:center;
+      background:#0b131d;border:1px solid rgba(56,189,248,0.35);
+      padding:8px 12px;border-radius:14px;
+    }
+    button,input{border:none;border-radius:8px;padding:8px 12px;font-weight:700}
+    button{background:var(--blue);color:#041018;cursor:pointer}
+    button.done{background:#22c55e;color:#052e16}
+    button.mute{background:#ef4444;color:#fff}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    #apiKey{width:210px;background:#111c29;color:#e0f2fe;border:1px solid rgba(56,189,248,0.3)}
+    .status{
+      background:#0b131d;color:#7dd3fc;
+      border:1px solid rgba(56,189,248,0.35);
+      padding:5px 14px;border-radius:999px;font-size:13px;
     }
   </style>
 </head>
 <body>
-  <h2>الفيديو يشتغل تلقائيًا</h2>
-  <div class="video-wrapper">
-    <iframe 
-      src="https://www.youtube.com/embed/KYTsGGUPMdc?autoplay=1&mute=1"
-      title="YouTube video"
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-      allowfullscreen>
-    </iframe>
+  <div class="status" id="status">مكتوم — اضغط اسمع أو اكتب تحت</div>
+
+  <div class="screen happy" id="screen">
+    <div class="blush left"></div><div class="blush right"></div>
+    <div class="eyes"><div class="eye" id="eyeL"></div><div class="eye" id="eyeR"></div></div>
+    <div class="mouth"></div>
   </div>
+
+  <div class="captions">
+    <div class="cap-line cap-user">أنت: <span id="userCap">—</span></div>
+    <div class="cap-line cap-bot">BMO: <span id="botCap">أهلاً! وش في بالك اليوم؟</span></div>
+  </div>
+
+  <div class="chat-row">
+    <input id="textInput" type="text" placeholder="اكتب هنا لو المايك ما اشتغل..." />
+    <button id="sendTextBtn">أرسل 💬</button>
+  </div>
+
+  <div class="hud">
+    <input id="apiKey" type="password" value="AIzaSyAzN6sVnmy4TXiAdqYyREdAtS9EURD1xIQ" placeholder="Gemini API Key" />
+    <button id="micBtn">اسمع 🎤</button>
+    <button id="doneBtn" class="done" disabled>خلصت وأرسل ✅</button>
+    <button id="muteBtn" class="mute">لا تسمعني 🔇</button>
+    <button id="fsBtn">فل سكرين</button>
+  </div>
+
+  <script>
+    const screen = document.getElementById('screen');
+    const statusEl = document.getElementById('status');
+    const userCap = document.getElementById('userCap');
+    const botCap = document.getElementById('botCap');
+    const apiInput = document.getElementById('apiKey');
+    const textInput = document.getElementById('textInput');
+    const micBtn = document.getElementById('micBtn');
+    const doneBtn = document.getElementById('doneBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const eyeL = document.getElementById('eyeL');
+    const eyeR = document.getElementById('eyeR');
+
+    let isListening = false;
+    let shouldSendOnStop = false;
+    let finalTranscript = '';
+    let latestTranscript = '';
+
+    const setMood = (m) => screen.className = 'screen ' + m;
+    const setStatus = (t) => statusEl.textContent = t;
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const rec = SR ? new SR() : null;
+    if (rec) {
+      rec.lang = 'ar-SA';
+      rec.continuous = true;
+      rec.interimResults = true;
+    }
+
+    function speak(text) {
+      botCap.textContent = text;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ar-SA';
+      u.onstart = () => { setMood('talking'); setStatus('BMO يتكلم...'); };
+      u.onend = () => { setMood('happy'); setStatus('خلصت — اضغط اسمع أو اكتب'); };
+      u.onerror = () => { setMood('happy'); setStatus('جاهز'); };
+      speechSynthesis.speak(u);
+    }
+
+    async function askAI(prompt) {
+      const key = apiInput.value.trim();
+      if (!key) return speak('حط مفتاح الذكاء الاصطناعي أول');
+      setMood('thinking');
+      setStatus('أفكر...');
+      botCap.textContent = '...';
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `رد كروبوت طفولي لطيف وخفيف اسمه BMO بجملة قصيرة ومضحكة بالعربي عشان تسلّي أخت فيصل: ${prompt}` }] }]
+          })
+        });
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'ما فهمت عليك زين';
+        speak(reply);
+      } catch {
+        setMood('');
+        botCap.textContent = 'فشل الاتصال بـ API';
+        setStatus('خطأ اتصال');
+      }
+    }
+
+    function submitText() {
+      const val = textInput.value.trim();
+      if (!val) return;
+      userCap.textContent = val;
+      textInput.value = '';
+      askAI(val);
+    }
+
+    document.getElementById('sendTextBtn').onclick = submitText;
+    textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitText(); });
+
+    micBtn.onclick = () => {
+      if (!rec) return setStatus('المتصفح ما يدعم المايك — استخدم الكتابة تحت');
+      if (isListening) return;
+      speechSynthesis.cancel();
+      finalTranscript = '';
+      latestTranscript = '';
+      shouldSendOnStop = false;
+      isListening = true;
+      doneBtn.disabled = false;
+      userCap.textContent = 'أسمعك...';
+      setMood('listening thinking');
+      setStatus('أسمعك — اضغط "خلصت وأرسل" إذا خلصت');
+      try { rec.start(); } catch (err) {
+        isListening = false;
+        doneBtn.disabled = true;
+        setStatus('تعذر تشغيل المايك');
+      }
+    };
+
+    doneBtn.onclick = () => {
+      if (!isListening) return;
+      shouldSendOnStop = true;
+      isListening = false;
+      doneBtn.disabled = true;
+      try { rec.stop(); } catch {}
+      const text = (finalTranscript || latestTranscript).trim();
+      if (text) askAI(text);
+      else {
+        setMood('');
+        setStatus('ما فيه كلام — مكتوم');
+      }
+    };
+
+    muteBtn.onclick = () => {
+      shouldSendOnStop = false;
+      isListening = false;
+      finalTranscript = '';
+      latestTranscript = '';
+      doneBtn.disabled = true;
+      if (rec) { try { rec.abort(); } catch {} }
+      speechSynthesis.cancel();
+      setMood('');
+      setStatus('مكتوم — ما أسمعك');
+    };
+
+    if (rec) {
+      rec.onresult = (e) => {
+        if (!isListening) return;
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i][0].transcript;
+          if (e.results[i].isFinal) finalTranscript += t + ' ';
+          else interim += t;
+        }
+        latestTranscript = (finalTranscript + interim).trim();
+        userCap.textContent = latestTranscript || '—';
+      };
+
+      rec.onerror = (e) => {
+        if (!isListening) return;
+        isListening = false;
+        doneBtn.disabled = true;
+        setMood('');
+        setStatus('خطأ مايك: ' + (e.error || 'غير معروف'));
+      };
+
+      rec.onend = () => {
+        if (isListening && !shouldSendOnStop) {
+          try { rec.start(); } catch {}
+        }
+      };
+    }
+
+    document.getElementById('fsBtn').onclick = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    };
+
+    setInterval(() => {
+      eyeL.classList.add('blink'); eyeR.classList.add('blink');
+      setTimeout(() => { eyeL.classList.remove('blink'); eyeR.classList.remove('blink'); }, 130);
+    }, 3600);
+  </script>
 </body>
 </html>
